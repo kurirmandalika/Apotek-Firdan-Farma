@@ -1,0 +1,83 @@
+﻿import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:provider/provider.dart';
+import 'providers/obat_provider.dart';
+import 'screens/dashboard/dashboard_screen.dart';
+import 'screens/obat/obat_list_screen.dart';
+import 'screens/pin/pin_screen.dart';
+import 'screens/stok/stok_screen.dart';
+import 'screens/transaksi/transaksi_screen.dart';
+import 'utils/theme.dart';
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const FirdanFarmaApp());
+}
+
+class FirdanFarmaApp extends StatelessWidget {
+  const FirdanFarmaApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => ObatProvider()),
+      ],
+      child: MaterialApp(
+        title: 'Firdan Farma',
+        theme: AppTheme.lightTheme(),
+        home: const AppShell(),
+      ),
+    );
+  }
+}
+
+class AppShell extends StatefulWidget {
+  const AppShell({super.key});
+
+  @override
+  State<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<AppShell> {
+  int _currentIndex = 0;
+  final _storage = const FlutterSecureStorage();
+
+  final List<Widget> _pages = const [
+    DashboardScreen(),
+    ObatListScreen(),
+    StokScreen(),
+    TransaksiScreen(),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _checkPin();
+  }
+
+  Future<void> _checkPin() async {
+    final pin = await _storage.read(key: 'app_pin');
+    if (!mounted) return;
+    if (pin == null || pin.isEmpty) {
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PinScreen(requireSetup: true)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: _pages[_currentIndex],
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _currentIndex,
+        onDestinationSelected: (index) => setState(() => _currentIndex = index),
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.dashboard), label: 'Dashboard'),
+          NavigationDestination(icon: Icon(Icons.medication), label: 'Obat'),
+          NavigationDestination(icon: Icon(Icons.inventory), label: 'Stok'),
+          NavigationDestination(icon: Icon(Icons.point_of_sale), label: 'Transaksi'),
+        ],
+      ),
+    );
+  }
+}
