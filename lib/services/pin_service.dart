@@ -1,7 +1,8 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import '../utils/app_constants.dart';
 
 class PinService {
-  static const _storageKey = 'app_pin';
+  static const _storageKey = AppConstants.appPinStorageKey;
   final FlutterSecureStorage _storage = const FlutterSecureStorage();
 
   Future<bool> hasPin() async {

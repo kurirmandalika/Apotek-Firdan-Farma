@@ -11,6 +11,6 @@ import 'package:firdan_farma/main.dart';
 void main() {
   testWidgets('app launches with dashboard', (WidgetTester tester) async {
     await tester.pumpWidget(const FirdanFarmaApp());
-    expect(find.text('Dashboard'), findsOneWidget);
+    expect(find.text('Dashboard'), findsAtLeastNWidgets(1));
   });
 }

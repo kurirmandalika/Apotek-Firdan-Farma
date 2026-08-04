@@ -1,0 +1,43 @@
+class AppConstants {
+  static const String appName = 'Firdan Farma';
+  static const String appPinStorageKey = 'app_pin';
+  static const String databaseFileName = 'apotek.db';
+  static const String backupFilePrefix = 'backup_apotek';
+  static const String backupShareText = 'Backup database apotek';
+  static const String xlsxPathStorageKey = 'xlsx_path';
+  static const String connectSpreadsheetLabel = 'Sambungkan Spreadsheet';
+  static const String syncSpreadsheetLabel = 'Sinkronkan Spreadsheet';
+  static const String importSpreadsheetLabel = 'Impor Spreadsheet';
+  static const String exportSpreadsheetLabel = 'Ekspor Spreadsheet';
+  static const String connectedSpreadsheetMessage = 'Spreadsheet terhubung';
+  static const String noSpreadsheetConnectedMessage = 'Belum ada spreadsheet terhubung';
+  static const String spreadsheetSavedMessage = 'Spreadsheet berhasil disimpan';
+  static const String spreadsheetImportedMessage = 'Data spreadsheet berhasil disinkronkan';
+  static const String spreadsheetSyncFailedMessage = 'Sinkronisasi spreadsheet gagal';
+  static const int pinLength = 6;
+  static const int defaultStokMinimal = 5;
+  static const String currencySymbol = 'Rp';
+  static const String transactionPrefix = 'TRX';
+
+  static const String dashboardTitle = 'Dashboard';
+  static const String obatTitle = 'Data Obat';
+  static const String stokTitle = 'Stok';
+  static const String transaksiTitle = 'Input Transaksi';
+  static const String pinSetupTitle = 'Set PIN';
+  static const String pinVerifyTitle = 'PIN';
+  static const String riwayatTitle = 'Riwayat Transaksi';
+  static const String searchObatHint = 'Cari obat';
+  static const String noObatData = 'Belum ada data obat';
+  static const String noTransactionData = 'Belum ada transaksi';
+  static const String pinStatusPrompt = 'Masukkan PIN';
+  static const String pinWrongMessage = 'PIN salah';
+  static const String pinLabel = 'PIN';
+  static const String savePinButton = 'Simpan PIN';
+  static const String verifyPinButton = 'Verifikasi PIN';
+  static const String submitTransactionButton = 'Simpan Transaksi';
+  static const String addToCartButton = 'Tambah';
+  static const String closeButton = 'Tutup';
+  static const String editButton = 'Edit';
+  static const String cancelButton = 'Batal';
+  static const String saveButton = 'Simpan';
+}

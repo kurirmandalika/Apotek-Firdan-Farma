@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../services/pin_service.dart';
+import '../../utils/app_constants.dart';
 import '../../utils/theme.dart';
 
 class PinScreen extends StatefulWidget {
@@ -13,30 +14,45 @@ class PinScreen extends StatefulWidget {
 class _PinScreenState extends State<PinScreen> {
   final _pinService = PinService();
   final _controller = TextEditingController();
-  String _status = 'Masukkan PIN';
+  String _status = AppConstants.pinStatusPrompt;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(widget.requireSetup ? 'Set PIN' : 'PIN')), 
+      appBar: AppBar(
+        title: Text(
+          widget.requireSetup
+              ? AppConstants.pinSetupTitle
+              : AppConstants.pinVerifyTitle,
+        ),
+      ),
       body: Padding(
         padding: const EdgeInsets.all(AppSpacing.md),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(_status, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            Text(
+              _status,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
             const SizedBox(height: AppSpacing.md),
             TextField(
               controller: _controller,
               keyboardType: TextInputType.number,
               obscureText: true,
-              maxLength: 6,
-              decoration: const InputDecoration(labelText: 'PIN'),
+              maxLength: AppConstants.pinLength,
+              decoration: const InputDecoration(
+                labelText: AppConstants.pinLabel,
+              ),
             ),
             const SizedBox(height: AppSpacing.md),
             ElevatedButton(
               onPressed: _submit,
-              child: Text(widget.requireSetup ? 'Simpan PIN' : 'Verifikasi PIN'),
+              child: Text(
+                widget.requireSetup
+                    ? AppConstants.savePinButton
+                    : AppConstants.verifyPinButton,
+              ),
             ),
           ],
         ),
@@ -58,7 +74,7 @@ class _PinScreenState extends State<PinScreen> {
     if (valid) {
       Navigator.pop(context, true);
     } else {
-      setState(() => _status = 'PIN salah');
+      setState(() => _status = AppConstants.pinWrongMessage);
     }
   }
 }

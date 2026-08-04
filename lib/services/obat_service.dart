@@ -6,12 +6,12 @@ class ObatService {
 
   Future<List<Obat>> getAll({String? keyword, int? kategoriId}) async {
     final db = await _dbHelper.database;
-    final List<Map<String, Object?>> rows = await db.rawQuery(
+    final rows = await db.rawQuery(
       '''
       SELECT o.*, k.nama as kategori_nama
       FROM obat o
       LEFT JOIN kategori_obat k ON o.kategori_id = k.id
-      WHERE (? IS NULL OR o.nama LIKE ?) 
+      WHERE (? IS NULL OR o.nama LIKE ?)
         AND (? IS NULL OR o.kategori_id = ?)
       ORDER BY o.nama ASC
     ''',
@@ -35,6 +35,24 @@ class ObatService {
 
     if (rows.isEmpty) return null;
     return Obat.fromMap(rows.first);
+  }
+
+  Future<int> getTotalCount() async {
+    final db = await _dbHelper.database;
+    final result = await db.rawQuery('SELECT COUNT(*) as c FROM obat');
+    return (result.first['c'] as num).toInt();
+  }
+
+  Future<List<Obat>> getLowStock() async {
+    final db = await _dbHelper.database;
+    final rows = await db.rawQuery('''
+      SELECT o.*, k.nama as kategori_nama
+      FROM obat o
+      LEFT JOIN kategori_obat k ON o.kategori_id = k.id
+      WHERE o.stok_tersedia <= o.stok_minimal
+      ORDER BY o.stok_tersedia ASC
+    ''');
+    return rows.map((row) => Obat.fromMap(row)).toList();
   }
 
   Future<int> insert(Obat obat) async {

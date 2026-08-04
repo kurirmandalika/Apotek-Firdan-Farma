@@ -1,9 +1,11 @@
-import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 import 'package:path_provider/path_provider.dart';
+import '../utils/app_constants.dart';
 
 class DatabaseHelper {
+  static const dbFileName = AppConstants.databaseFileName;
+
   static final DatabaseHelper instance = DatabaseHelper._internal();
   static Database? _database;
 
@@ -14,11 +16,32 @@ class DatabaseHelper {
     return _database!;
   }
 
-  Future<Database> _initDatabase() async {
-    Directory documentsDirectory = await getApplicationDocumentsDirectory();
-    String path = p.join(documentsDirectory.path, 'apotek.db');
+  Future<String> getDbPath() async {
+    final documentsDirectory = await getApplicationDocumentsDirectory();
+    return p.join(documentsDirectory.path, dbFileName);
+  }
 
-    return await openDatabase(path, version: 1, onCreate: _onCreate);
+  Future<Database> _initDatabase() async {
+    final path = await getDbPath();
+
+    return await openDatabase(
+      path,
+      version: 1,
+      onConfigure: (db) async {
+        await db.execute('PRAGMA foreign_keys = ON');
+      },
+      onCreate: _onCreate,
+    );
+  }
+
+  /// Menutup koneksi database aktif dan mereset cache.
+  /// Wajib dipanggil sebelum menimpa file .db (misalnya saat restore backup).
+  Future<void> closeAndReset() async {
+    final db = _database;
+    if (db != null) {
+      await db.close();
+    }
+    _database = null;
   }
 
   Future<void> _onCreate(Database db, int version) async {
@@ -93,6 +116,10 @@ class DatabaseHelper {
         FOREIGN KEY (obat_id) REFERENCES obat(id)
       )
     ''');
+
+    await db.execute('CREATE INDEX idx_obat_kategori ON obat(kategori_id)');
+    await db.execute('CREATE INDEX idx_stok_obat ON stok(obat_id)');
+    await db.execute('CREATE INDEX idx_detail_transaksi ON detail_transaksi(transaksi_id)');
 
     await seedInitialData(db);
   }

@@ -1,3 +1,5 @@
+import '../utils/app_constants.dart';
+
 class Obat {
   final int? id;
   final String nama;
@@ -20,7 +22,7 @@ class Obat {
     this.supplierId,
     required this.hargaBeli,
     required this.hargaJual,
-    this.stokMinimal = 5,
+    this.stokMinimal = AppConstants.defaultStokMinimal,
     this.stokTersedia = 0,
     this.deskripsi,
     this.createdAt,
@@ -36,7 +38,8 @@ class Obat {
       supplierId: map['supplier_id'] as int?,
       hargaBeli: (map['harga_beli'] as num).toDouble(),
       hargaJual: (map['harga_jual'] as num).toDouble(),
-      stokMinimal: map['stok_minimal'] as int? ?? 5,
+      stokMinimal:
+          map['stok_minimal'] as int? ?? AppConstants.defaultStokMinimal,
       stokTersedia: map['stok_tersedia'] as int? ?? 0,
       deskripsi: map['deskripsi'] as String?,
       createdAt: map['created_at'] as String?,
