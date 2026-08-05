@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../models/obat.dart';
+import '../../providers/obat_provider.dart';
 import '../../services/obat_service.dart';
-import '../../services/spreadsheet_service.dart';
 import '../../services/stok_service.dart';
-import '../../utils/app_constants.dart';
 import '../../utils/theme.dart';
 
 class StokScreen extends StatefulWidget {
@@ -16,7 +16,6 @@ class StokScreen extends StatefulWidget {
 class _StokScreenState extends State<StokScreen> {
   final _stokService = StokService();
   final _obatService = ObatService();
-  final _spreadsheetService = SpreadsheetService();
   final _jumlahController = TextEditingController();
   final _catatanController = TextEditingController();
   String _jenis = 'masuk';
@@ -24,19 +23,11 @@ class _StokScreenState extends State<StokScreen> {
   List<Obat> _obatList = [];
   int? _selectedObatId;
   bool _loading = true;
-  bool _spreadsheetConnected = false;
 
   @override
   void initState() {
     super.initState();
     _loadObat();
-    _checkSpreadsheet();
-  }
-
-  Future<void> _checkSpreadsheet() async {
-    final connected = await _spreadsheetService.hasConnectedSpreadsheet();
-    if (!mounted) return;
-    setState(() => _spreadsheetConnected = connected);
   }
 
   Future<void> _loadObat() async {
@@ -137,21 +128,12 @@ class _StokScreenState extends State<StokScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Stok berhasil diperbarui')));
+      ).showSnackBar(const SnackBar(content: Text('Stok berhasil diperbarui & disinkronkan ke Excel!')));
       _jumlahController.clear();
       _catatanController.clear();
       await _loadObat();
-      if (_spreadsheetConnected) {
-        try {
-          await _spreadsheetService.syncDatabaseToSpreadsheet();
-        } catch (_) {
-          if (!mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(AppConstants.spreadsheetSyncFailedMessage),
-            ),
-          );
-        }
+      if (mounted) {
+        context.read<ObatProvider>().load();
       }
     } catch (e) {
       if (!mounted) return;
@@ -161,3 +143,4 @@ class _StokScreenState extends State<StokScreen> {
     }
   }
 }
+

@@ -4,6 +4,7 @@ import '../../models/kategori_obat.dart';
 import '../../models/obat.dart';
 import '../../providers/obat_provider.dart';
 import '../../services/kategori_service.dart';
+import '../../services/spreadsheet_service.dart';
 import '../../utils/app_constants.dart';
 import '../../utils/theme.dart';
 
@@ -17,6 +18,7 @@ class ObatListScreen extends StatefulWidget {
 class _ObatListScreenState extends State<ObatListScreen> {
   final TextEditingController _searchController = TextEditingController();
   final _kategoriService = KategoriService();
+  final _spreadsheetService = SpreadsheetService();
   List<KategoriObat> _kategoriList = [];
 
   @override
@@ -30,10 +32,43 @@ class _ObatListScreenState extends State<ObatListScreen> {
     });
   }
 
+  Future<void> _importFromDevice() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final provider = context.read<ObatProvider>();
+    try {
+      final path = await _spreadsheetService.connectSpreadsheet();
+      if (path == null) return;
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Mengimpor data dari file perangkat...')),
+      );
+      final count = await provider.importFromSpreadsheet();
+      if (mounted) {
+        messenger.showSnackBar(
+          SnackBar(content: Text('Berhasil mengimpor $count data obat dari perangkat!')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        messenger.showSnackBar(
+          SnackBar(content: Text('Gagal mengimpor file: $e')),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text(AppConstants.obatTitle)),
+      appBar: AppBar(
+        title: const Text(AppConstants.obatTitle),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.file_open),
+            tooltip: 'Import Excel dari Perangkat',
+            onPressed: _importFromDevice,
+          ),
+        ],
+      ),
       body: Consumer<ObatProvider>(
         builder: (context, provider, _) {
           if (provider.loading) {
@@ -117,6 +152,53 @@ class _ObatListScreenState extends State<ObatListScreen> {
           ],
         ),
         actions: [
+          TextButton(
+            onPressed: () async {
+              final provider = context.read<ObatProvider>();
+              final messenger = ScaffoldMessenger.of(context);
+              final navigator = Navigator.of(context);
+
+              final confirm = await showDialog<bool>(
+                context: context,
+                builder: (_) => AlertDialog(
+                  title: const Text('Hapus Obat'),
+                  content: Text('Yakin ingin menghapus ${obat.nama}?'),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context, false),
+                      child: const Text('Batal'),
+                    ),
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.danger,
+                      ),
+                      onPressed: () => Navigator.pop(context, true),
+                      child: const Text('Hapus'),
+                    ),
+                  ],
+                ),
+              );
+              if (confirm == true) {
+                try {
+                  await provider.delete(obat.id!);
+                  if (mounted) {
+                    navigator.pop();
+                    messenger.showSnackBar(
+                      const SnackBar(content: Text('Obat berhasil dihapus & Excel disinkronkan!')),
+                    );
+                  }
+                } catch (e) {
+                  if (mounted) {
+                    messenger.showSnackBar(
+                      SnackBar(content: Text('Gagal menghapus: $e')),
+                    );
+                  }
+                }
+              }
+            },
+            style: TextButton.styleFrom(foregroundColor: AppTheme.danger),
+            child: const Text('Hapus'),
+          ),
           TextButton(
             onPressed: () => Navigator.pop(context),
             child: const Text(AppConstants.closeButton),

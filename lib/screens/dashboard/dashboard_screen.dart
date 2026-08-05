@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../providers/obat_provider.dart';
 import '../../services/obat_service.dart';
 import '../../services/spreadsheet_service.dart';
 import '../../services/transaksi_service.dart';
@@ -98,30 +100,54 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     margin: EdgeInsets.zero,
                     child: Padding(
                       padding: const EdgeInsets.all(AppSpacing.md),
-                      child: Row(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(
-                            _spreadsheetConnected
-                                ? Icons.check_circle
-                                : Icons.warning_amber,
-                            color: _spreadsheetConnected
-                                ? Colors.green
-                                : AppTheme.warning,
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          Expanded(
-                            child: Text(
-                              _spreadsheetConnected
-                                  ? AppConstants.connectedSpreadsheetMessage
-                                  : AppConstants.noSpreadsheetConnectedMessage,
-                              style: TextStyle(
+                          Row(
+                            children: [
+                              Icon(
+                                _spreadsheetConnected
+                                    ? Icons.check_circle
+                                    : Icons.warning_amber,
                                 color: _spreadsheetConnected
-                                    ? AppTheme.textPrimary
+                                    ? Colors.green
                                     : AppTheme.warning,
-                                fontWeight: FontWeight.w600,
                               ),
-                            ),
+                              const SizedBox(width: AppSpacing.sm),
+                              Expanded(
+                                child: Text(
+                                  _spreadsheetConnected
+                                      ? AppConstants.connectedSpreadsheetMessage
+                                      : AppConstants
+                                            .noSpreadsheetConnectedMessage,
+                                  style: TextStyle(
+                                    color: _spreadsheetConnected
+                                        ? AppTheme.textPrimary
+                                        : AppTheme.warning,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
+                          if (_spreadsheetConnected) ...[
+                            const SizedBox(height: 12),
+                            Row(
+                              children: [
+                                OutlinedButton.icon(
+                                  onPressed: _importSpreadsheetData,
+                                  icon: const Icon(Icons.download),
+                                  label: const Text('Import Ulang Excel'),
+                                ),
+                                const SizedBox(width: 8),
+                                OutlinedButton.icon(
+                                  onPressed: _syncSpreadsheet,
+                                  icon: const Icon(Icons.upload),
+                                  label: const Text('Simpan ke Excel'),
+                                ),
+                              ],
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -167,8 +193,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
       setState(() {
         _spreadsheetConnected = true;
       });
+
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text(AppConstants.spreadsheetSavedMessage)),
+        const SnackBar(content: Text('Mengimpor data dari spreadsheet...')),
+      );
+
+      final count = await context.read<ObatProvider>().importFromSpreadsheet();
+      await _load();
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Berhasil mengimpor $count data obat dari Excel!'),
+        ),
       );
     } catch (e) {
       if (!mounted) return;
@@ -178,19 +215,37 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
+  Future<void> _importSpreadsheetData() async {
+    try {
+      final count = await context.read<ObatProvider>().importFromSpreadsheet();
+      await _load();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Berhasil memperbarui $count data obat dari Excel!'),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Gagal mengimpor Excel: $e')));
+    }
+  }
+
   Future<void> _syncSpreadsheet() async {
     try {
       await _spreadsheetService.syncDatabaseToSpreadsheet();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text(AppConstants.spreadsheetImportedMessage)),
+        const SnackBar(
+          content: Text('Data aplikasi berhasil disinkronkan ke Excel!'),
+        ),
       );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(AppConstants.spreadsheetSyncFailedMessage),
-        ),
+        SnackBar(content: Text('Gagal menyinkronkan ke Excel: $e')),
       );
     }
   }

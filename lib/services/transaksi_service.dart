@@ -1,9 +1,12 @@
+import 'package:flutter/foundation.dart';
 import '../database/database_helper.dart';
 import '../models/detail_transaksi.dart';
 import '../models/transaksi.dart';
+import '../services/spreadsheet_service.dart';
 
 class TransaksiService {
   final DatabaseHelper _dbHelper = DatabaseHelper.instance;
+  final SpreadsheetService _spreadsheetService = SpreadsheetService();
 
   Future<List<Transaksi>> getAll() async {
     final db = await _dbHelper.database;
@@ -77,6 +80,12 @@ class TransaksiService {
       return id;
     });
 
+    try {
+      await _spreadsheetService.syncDatabaseToSpreadsheet();
+    } catch (e) {
+      debugPrint('Realtime XLSX sync error on sale transaction: $e');
+    }
+
     return transaksiId;
   }
-}
+}

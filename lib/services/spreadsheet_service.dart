@@ -36,7 +36,7 @@ class SpreadsheetService {
     return file.path;
   }
 
-  Future<void> importSpreadsheetToDb() async {
+  Future<int> importSpreadsheetToDb() async {
     final path = await getConnectedSpreadsheetPath();
     if (path == null || path.isEmpty) {
       throw Exception(AppConstants.noSpreadsheetConnectedMessage);
@@ -57,52 +57,64 @@ class SpreadsheetService {
       throw Exception('Spreadsheet tidak memiliki data');
     }
 
-    final headerMap = _buildHeaderMap(sheet.rows.first);
+    final headerMap = _buildMultiRowHeaderMap(sheet.rows);
     final db = await _dbHelper.database;
+    int importedCount = 0;
+
+    final knownUnits = {
+      'FLES', 'GR', 'TUBE', 'STRIP', 'SACH', 'TAB', 'TABLET',
+      'BOTOL', 'BOX', 'PCS', 'SUPP', 'AMP', 'VIAL', 'KAPLET', 'PIL'
+    };
 
     await db.transaction((txn) async {
-      for (var rowIndex = 1; rowIndex < sheet.rows.length; rowIndex++) {
+      for (var rowIndex = 0; rowIndex < sheet.rows.length; rowIndex++) {
         final row = sheet.rows[rowIndex];
         if (row.isEmpty) continue;
 
-        final nama = _stringAt(row, headerMap, [
-          'nama obat',
-          'nama barang',
-          'nama',
-        ]);
-        final kodeObat = _stringAt(row, headerMap, [
-          'kode obat',
-          'kode',
-          'kode_obat',
-        ]);
+        // Try headerMap extraction first
+        String? nama = _stringAt(row, headerMap, ['nama obat', 'nama barang', 'nama']);
+        
+        // Fallback: check Col B (index 1) & Col C (index 2)
+        final valB = _valueAt(row, 1)?.toString().trim();
+        final valC = _valueAt(row, 2)?.toString().trim();
+
+        if (valB != null && knownUnits.contains(valB.toUpperCase()) && valC != null && valC.isNotEmpty) {
+          nama = valC;
+        } else if (valB != null && valB.isNotEmpty && valB.toUpperCase() != 'TOTAL' && valB.toUpperCase() != 'NO') {
+          nama = valB;
+        } else if (valC != null && valC.isNotEmpty) {
+          nama = valC;
+        }
+
         if (nama == null ||
             nama.isEmpty ||
-            kodeObat == null ||
-            kodeObat.isEmpty) {
+            nama.toUpperCase() == 'NAMA BARANG' ||
+            nama.toUpperCase() == 'NAMA OBAT' ||
+            nama.toUpperCase() == 'TOTAL' ||
+            nama.toUpperCase() == 'NO') {
           continue;
         }
 
-        final hargaBeli =
-            _doubleAt(row, headerMap, ['hb', 'harga beli', 'harga_beli']) ?? 0;
-        final hargaJual =
-            _doubleAt(row, headerMap, ['hj', 'harga jual', 'harga_jual']) ?? 0;
-        final sisa =
-            _intAt(row, headerMap, [
-              'sisa',
-              'stok tersisa',
-              'stok_tersedia',
-              'sisa stok',
-            ]) ??
-            0;
-        final stokMinimal =
-            _intAt(row, headerMap, ['stok minimal', 'stok_minimal']) ??
+        String? kodeObat = _stringAt(row, headerMap, ['kode obat', 'kode', 'kode_obat']);
+        if (kodeObat == null || kodeObat.isEmpty) {
+          kodeObat = 'OBT-${(importedCount + 1).toString().padLeft(4, '0')}';
+        }
+
+        final hargaBeli = _doubleAt(row, headerMap, ['hb', 'harga beli', 'harga_beli']) ??
+            _doubleFromCol(row, 8) ?? 0;
+        final hargaJual = _doubleAt(row, headerMap, ['hj', 'harga jual', 'harga_jual']) ??
+            _doubleFromCol(row, 21) ?? 0;
+        final sisa = _intAt(row, headerMap, ['sisa', 'stok tersisa', 'stok_tersedia', 'sisa stok', 'stok']) ??
+            _intFromCol(row, 6) ?? _intFromCol(row, 22) ?? 0;
+        final stokMinimal = _intAt(row, headerMap, ['stok minimal', 'stok_minimal']) ??
             AppConstants.defaultStokMinimal;
-        final deskripsi = _stringAt(row, headerMap, ['deskripsi']);
+        final deskripsi = _stringAt(row, headerMap, ['deskripsi', 'satuan']) ??
+            (valB != null && knownUnits.contains(valB.toUpperCase()) ? valB : null);
 
         final existing = await txn.query(
           'obat',
-          where: 'kode_obat = ?',
-          whereArgs: [kodeObat],
+          where: 'kode_obat = ? OR nama = ?',
+          whereArgs: [kodeObat, nama],
           limit: 1,
         );
 
@@ -122,15 +134,19 @@ class SpreadsheetService {
         if (existing.isEmpty) {
           await txn.insert('obat', values);
         } else {
+          final existingId = existing.first['id'] as int;
           await txn.update(
             'obat',
             values,
-            where: 'kode_obat = ?',
-            whereArgs: [kodeObat],
+            where: 'id = ?',
+            whereArgs: [existingId],
           );
         }
+        importedCount++;
       }
     });
+
+    return importedCount;
   }
 
   Future<String> exportDatabaseToSpreadsheet({String? outputPath}) async {
@@ -190,14 +206,20 @@ class SpreadsheetService {
     }
   }
 
-  Map<String, int> _buildHeaderMap(List<Data?> row) {
+  Map<String, int> _buildMultiRowHeaderMap(List<List<Data?>> rows) {
     final map = <String, int>{};
-    for (var index = 0; index < row.length; index++) {
-      final raw = row[index]?.value;
-      if (raw == null) continue;
-      final key = _normalizeHeader(raw.toString());
-      if (key.isEmpty) continue;
-      map[key] = index;
+    final maxHeaderRows = rows.length < 5 ? rows.length : 5;
+    for (var r = 0; r < maxHeaderRows; r++) {
+      final row = rows[r];
+      for (var index = 0; index < row.length; index++) {
+        final raw = row[index]?.value;
+        if (raw == null) continue;
+        final key = _normalizeHeader(raw.toString());
+        if (key.isEmpty) continue;
+        if (!map.containsKey(key)) {
+          map[key] = index;
+        }
+      }
     }
     return map;
   }
@@ -244,6 +266,24 @@ class SpreadsheetService {
     );
   }
 
+  double? _doubleFromCol(List<Data?> row, int index) {
+    final raw = _valueAt(row, index);
+    if (raw == null) return null;
+    final text = raw.toString().trim();
+    if (text.isEmpty) return null;
+    return double.tryParse(
+      text.replaceAll(RegExp(r'[^0-9\.,-]'), '').replaceAll(',', '.'),
+    );
+  }
+
+  int? _intFromCol(List<Data?> row, int index) {
+    final raw = _valueAt(row, index);
+    if (raw == null) return null;
+    final text = raw.toString().trim();
+    if (text.isEmpty) return null;
+    return int.tryParse(text.replaceAll(RegExp(r'[^0-9-]'), ''));
+  }
+
   dynamic _valueForKeys(
     List<Data?> row,
     Map<String, int> headerMap,
@@ -263,3 +303,4 @@ class SpreadsheetService {
     return row[index]?.value;
   }
 }
+

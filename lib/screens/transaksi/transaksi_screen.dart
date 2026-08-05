@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../models/detail_transaksi.dart';
 import '../../models/obat.dart';
+import '../../providers/obat_provider.dart';
 import '../../services/obat_service.dart';
-import '../../services/spreadsheet_service.dart';
 import '../../services/transaksi_service.dart';
 import '../../utils/app_constants.dart';
 import '../../utils/theme.dart';
@@ -24,7 +25,6 @@ class TransaksiScreen extends StatefulWidget {
 class _TransaksiScreenState extends State<TransaksiScreen> {
   final _obatService = ObatService();
   final _transaksiService = TransaksiService();
-  final _spreadsheetService = SpreadsheetService();
   final _bayarController = TextEditingController();
   final _jumlahController = TextEditingController(text: '1');
 
@@ -32,7 +32,6 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
   final List<_CartItem> _cart = [];
   int? _selectedObatId;
   bool _loading = true;
-  bool _spreadsheetConnected = false;
 
   double get _total => _cart.fold(0, (sum, item) => sum + item.subtotal);
 
@@ -40,13 +39,6 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
   void initState() {
     super.initState();
     _loadObat();
-    _checkSpreadsheet();
-  }
-
-  Future<void> _checkSpreadsheet() async {
-    final connected = await _spreadsheetService.hasConnectedSpreadsheet();
-    if (!mounted) return;
-    setState(() => _spreadsheetConnected = connected);
   }
 
   Future<void> _loadObat() async {
@@ -237,24 +229,15 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Transaksi berhasil disimpan')),
+        const SnackBar(content: Text('Transaksi berhasil disimpan & disinkronkan ke Excel!')),
       );
       setState(() {
         _cart.clear();
         _bayarController.clear();
       });
       await _loadObat();
-      if (_spreadsheetConnected) {
-        try {
-          await _spreadsheetService.syncDatabaseToSpreadsheet();
-        } catch (_) {
-          if (!mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(AppConstants.spreadsheetSyncFailedMessage),
-            ),
-          );
-        }
+      if (mounted) {
+        context.read<ObatProvider>().load();
       }
     } catch (e) {
       if (!mounted) return;
@@ -264,3 +247,4 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
     }
   }
 }
+

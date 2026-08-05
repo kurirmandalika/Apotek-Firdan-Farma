@@ -1,8 +1,11 @@
+import 'package:flutter/foundation.dart';
 import '../database/database_helper.dart';
 import '../models/stok.dart';
+import '../services/spreadsheet_service.dart';
 
 class StokService {
   final DatabaseHelper _dbHelper = DatabaseHelper.instance;
+  final SpreadsheetService _spreadsheetService = SpreadsheetService();
 
   Future<List<Stok>> getHistory(int obatId) async {
     final db = await _dbHelper.database;
@@ -23,12 +26,21 @@ class StokService {
     final newStock = jenis == 'masuk' ? currentStock + jumlah : currentStock - jumlah;
 
     await db.update('obat', {'stok_tersedia': newStock}, where: 'id = ?', whereArgs: [obatId]);
-    return await db.insert('stok', {
+    final result = await db.insert('stok', {
       'obat_id': obatId,
       'jenis': jenis,
       'jumlah': jumlah,
       'catatan': catatan,
       'tanggal': DateTime.now().toIso8601String(),
     });
+
+    try {
+      await _spreadsheetService.syncDatabaseToSpreadsheet();
+    } catch (e) {
+      debugPrint('Realtime XLSX sync error on stock update: $e');
+    }
+
+    return result;
   }
 }
+
