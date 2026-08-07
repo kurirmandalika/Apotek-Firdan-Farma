@@ -101,9 +101,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                 child: CustomScrollView(
                   slivers: [
                     // Header
-                    SliverToBoxAdapter(
-                      child: _buildHeader(greeting),
-                    ),
+                    SliverToBoxAdapter(child: _buildHeader(greeting)),
 
                     // Summary cards
                     SliverPadding(
@@ -254,7 +252,9 @@ class _DashboardScreenState extends State<DashboardScreen>
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Icon(
-                isAlert ? Icons.warning_amber_rounded : Icons.inventory_2_rounded,
+                isAlert
+                    ? Icons.warning_amber_rounded
+                    : Icons.inventory_2_rounded,
                 color: isAlert ? AppTheme.warning : AppTheme.textSecondary,
                 size: 22,
               ),
@@ -289,7 +289,10 @@ class _DashboardScreenState extends State<DashboardScreen>
             ),
             if (isAlert)
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
                   color: AppTheme.warning,
                   borderRadius: BorderRadius.circular(8),
@@ -424,10 +427,11 @@ class _DashboardScreenState extends State<DashboardScreen>
       if (path == null) return;
       if (!mounted) return;
       setState(() => _spreadsheetConnected = true);
+      final provider = context.read<ObatProvider>();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Mengimpor data dari spreadsheet...')),
       );
-      final count = await context.read<ObatProvider>().importFromSpreadsheet();
+      final count = await provider.importFromSpreadsheet();
       await _load();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -437,14 +441,19 @@ class _DashboardScreenState extends State<DashboardScreen>
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(e.toString())));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.toString())));
     }
   }
 
   Future<void> _importSpreadsheetData() async {
     try {
-      final count = await context.read<ObatProvider>().importFromSpreadsheet();
+      final path = await _spreadsheetService.selectSpreadsheetFile();
+      if (path == null) return;
+      if (!mounted) return;
+      final provider = context.read<ObatProvider>();
+      final count = await provider.importFromSpreadsheet(filePath: path);
       await _load();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -454,9 +463,9 @@ class _DashboardScreenState extends State<DashboardScreen>
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal mengimpor Excel: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Gagal mengimpor Excel: $e')));
     }
   }
 
@@ -559,9 +568,7 @@ class _ActionButton extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
         decoration: BoxDecoration(
-          color: isPrimary
-              ? AppTheme.primary
-              : AppTheme.surfaceVariant,
+          color: isPrimary ? AppTheme.primary : AppTheme.surfaceVariant,
           borderRadius: BorderRadius.circular(12),
         ),
         child: Row(

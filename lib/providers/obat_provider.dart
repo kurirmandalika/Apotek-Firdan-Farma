@@ -28,12 +28,14 @@ class ObatProvider extends ChangeNotifier {
     }
   }
 
-  Future<int> importFromSpreadsheet() async {
+  Future<int> importFromSpreadsheet({String? filePath}) async {
     _loading = true;
     _error = null;
     notifyListeners();
     try {
-      final count = await _spreadsheetService.importSpreadsheetToDb();
+      final count = await _spreadsheetService.importSpreadsheetToDb(
+        filePath: filePath,
+      );
       _items = await _service.getAll();
       return count;
     } catch (e) {
@@ -71,4 +73,3 @@ class ObatProvider extends ChangeNotifier {
     }
   }
 }
-

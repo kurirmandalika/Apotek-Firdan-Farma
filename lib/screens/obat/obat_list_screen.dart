@@ -36,12 +36,12 @@ class _ObatListScreenState extends State<ObatListScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final provider = context.read<ObatProvider>();
     try {
-      final path = await _spreadsheetService.connectSpreadsheet();
+      final path = await _spreadsheetService.selectSpreadsheetFile();
       if (path == null) return;
       messenger.showSnackBar(
         const SnackBar(content: Text('Mengimpor data dari file perangkat...')),
       );
-      final count = await provider.importFromSpreadsheet();
+      final count = await provider.importFromSpreadsheet(filePath: path);
       if (mounted) {
         messenger.showSnackBar(
           SnackBar(
@@ -138,9 +138,9 @@ class _ObatListScreenState extends State<ObatListScreen> {
                 ),
                 onChanged: (value) async {
                   setState(() {}); // refresh suffix icon
-                  await context
-                      .read<ObatProvider>()
-                      .load(keyword: value.isEmpty ? null : value);
+                  await context.read<ObatProvider>().load(
+                    keyword: value.isEmpty ? null : value,
+                  );
                 },
               ),
             ),
@@ -171,7 +171,9 @@ class _ObatListScreenState extends State<ObatListScreen> {
                           const SizedBox(height: AppSpacing.sm),
                           Text(
                             provider.error!,
-                            style: const TextStyle(color: AppTheme.textSecondary),
+                            style: const TextStyle(
+                              color: AppTheme.textSecondary,
+                            ),
                           ),
                         ],
                       ),
@@ -289,9 +291,7 @@ class _ObatListScreenState extends State<ObatListScreen> {
         if (mounted) {
           navigator.pop();
           messenger.showSnackBar(
-            const SnackBar(
-              content: Text('Obat berhasil dihapus!'),
-            ),
+            const SnackBar(content: Text('Obat berhasil dihapus!')),
           );
         }
       } catch (e) {
@@ -345,10 +345,8 @@ class _ObatListScreenState extends State<ObatListScreen> {
                   initialValue: kategoriId,
                   items: _kategoriList
                       .map(
-                        (k) => DropdownMenuItem(
-                          value: k.id,
-                          child: Text(k.nama),
-                        ),
+                        (k) =>
+                            DropdownMenuItem(value: k.id, child: Text(k.nama)),
                       )
                       .toList(),
                   onChanged: (value) =>
@@ -486,7 +484,9 @@ class _ObatCard extends StatelessWidget {
       onTap: onTap,
       padding: const EdgeInsets.all(AppSpacing.md),
       borderColor: lowStock ? AppTheme.danger.withValues(alpha: 0.3) : null,
-      color: lowStock ? AppTheme.danger.withValues(alpha: 0.04) : AppTheme.surface,
+      color: lowStock
+          ? AppTheme.danger.withValues(alpha: 0.04)
+          : AppTheme.surface,
       child: Row(
         children: [
           // Icon kategori
@@ -532,7 +532,10 @@ class _ObatCard extends StatelessWidget {
                     const SizedBox(width: 6),
                     const Text(
                       '•',
-                      style: TextStyle(color: AppTheme.textTertiary, fontSize: 11),
+                      style: TextStyle(
+                        color: AppTheme.textTertiary,
+                        fontSize: 11,
+                      ),
                     ),
                     const SizedBox(width: 6),
                     Container(
@@ -589,10 +592,9 @@ class _ObatCard extends StatelessWidget {
 
   String _formatNumber(double n) {
     if (n >= 1000) {
-      return n.toStringAsFixed(0).replaceAllMapped(
-        RegExp(r'\B(?=(\d{3})+(?!\d))'),
-        (m) => '.',
-      );
+      return n
+          .toStringAsFixed(0)
+          .replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => '.');
     }
     return n.toStringAsFixed(0);
   }
@@ -724,7 +726,10 @@ class _ObatDetailSheet extends StatelessWidget {
                     Expanded(
                       child: OutlinedButton.icon(
                         onPressed: onDelete,
-                        icon: const Icon(Icons.delete_outline_rounded, size: 16),
+                        icon: const Icon(
+                          Icons.delete_outline_rounded,
+                          size: 16,
+                        ),
                         label: const Text('Hapus'),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: AppTheme.danger,

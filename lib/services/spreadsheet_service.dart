@@ -23,21 +23,27 @@ class SpreadsheetService {
     return path != null && path.isNotEmpty && await File(path).exists();
   }
 
-  Future<String?> connectSpreadsheet() async {
+  Future<String?> selectSpreadsheetFile({bool save = false}) async {
     final typeGroup = XTypeGroup(label: 'excel', extensions: ['xlsx']);
     final file = await openFile(acceptedTypeGroups: [typeGroup]);
     if (file == null || file.path.isEmpty) {
       return null;
     }
-    await _storage.write(
-      key: AppConstants.xlsxPathStorageKey,
-      value: file.path,
-    );
+    if (save) {
+      await _storage.write(
+        key: AppConstants.xlsxPathStorageKey,
+        value: file.path,
+      );
+    }
     return file.path;
   }
 
-  Future<int> importSpreadsheetToDb() async {
-    final path = await getConnectedSpreadsheetPath();
+  Future<String?> connectSpreadsheet() async {
+    return selectSpreadsheetFile(save: true);
+  }
+
+  Future<int> importSpreadsheetToDb({String? filePath}) async {
+    final path = filePath ?? await getConnectedSpreadsheetPath();
     if (path == null || path.isEmpty) {
       throw Exception(AppConstants.noSpreadsheetConnectedMessage);
     }
@@ -62,8 +68,21 @@ class SpreadsheetService {
     int importedCount = 0;
 
     final knownUnits = {
-      'FLES', 'GR', 'TUBE', 'STRIP', 'SACH', 'TAB', 'TABLET',
-      'BOTOL', 'BOX', 'PCS', 'SUPP', 'AMP', 'VIAL', 'KAPLET', 'PIL'
+      'FLES',
+      'GR',
+      'TUBE',
+      'STRIP',
+      'SACH',
+      'TAB',
+      'TABLET',
+      'BOTOL',
+      'BOX',
+      'PCS',
+      'SUPP',
+      'AMP',
+      'VIAL',
+      'KAPLET',
+      'PIL',
     };
 
     await db.transaction((txn) async {
@@ -72,15 +91,25 @@ class SpreadsheetService {
         if (row.isEmpty) continue;
 
         // Try headerMap extraction first
-        String? nama = _stringAt(row, headerMap, ['nama obat', 'nama barang', 'nama']);
-        
+        String? nama = _stringAt(row, headerMap, [
+          'nama obat',
+          'nama barang',
+          'nama',
+        ]);
+
         // Fallback: check Col B (index 1) & Col C (index 2)
         final valB = _valueAt(row, 1)?.toString().trim();
         final valC = _valueAt(row, 2)?.toString().trim();
 
-        if (valB != null && knownUnits.contains(valB.toUpperCase()) && valC != null && valC.isNotEmpty) {
+        if (valB != null &&
+            knownUnits.contains(valB.toUpperCase()) &&
+            valC != null &&
+            valC.isNotEmpty) {
           nama = valC;
-        } else if (valB != null && valB.isNotEmpty && valB.toUpperCase() != 'TOTAL' && valB.toUpperCase() != 'NO') {
+        } else if (valB != null &&
+            valB.isNotEmpty &&
+            valB.toUpperCase() != 'TOTAL' &&
+            valB.toUpperCase() != 'NO') {
           nama = valB;
         } else if (valC != null && valC.isNotEmpty) {
           nama = valC;
@@ -95,21 +124,42 @@ class SpreadsheetService {
           continue;
         }
 
-        String? kodeObat = _stringAt(row, headerMap, ['kode obat', 'kode', 'kode_obat']);
+        String? kodeObat = _stringAt(row, headerMap, [
+          'kode obat',
+          'kode',
+          'kode_obat',
+        ]);
         if (kodeObat == null || kodeObat.isEmpty) {
           kodeObat = 'OBT-${(importedCount + 1).toString().padLeft(4, '0')}';
         }
 
-        final hargaBeli = _doubleAt(row, headerMap, ['hb', 'harga beli', 'harga_beli']) ??
-            _doubleFromCol(row, 8) ?? 0;
-        final hargaJual = _doubleAt(row, headerMap, ['hj', 'harga jual', 'harga_jual']) ??
-            _doubleFromCol(row, 21) ?? 0;
-        final sisa = _intAt(row, headerMap, ['sisa', 'stok tersisa', 'stok_tersedia', 'sisa stok', 'stok']) ??
-            _intFromCol(row, 6) ?? _intFromCol(row, 22) ?? 0;
-        final stokMinimal = _intAt(row, headerMap, ['stok minimal', 'stok_minimal']) ??
+        final hargaBeli =
+            _doubleAt(row, headerMap, ['hb', 'harga beli', 'harga_beli']) ??
+            _doubleFromCol(row, 8) ??
+            0;
+        final hargaJual =
+            _doubleAt(row, headerMap, ['hj', 'harga jual', 'harga_jual']) ??
+            _doubleFromCol(row, 21) ??
+            0;
+        final sisa =
+            _intAt(row, headerMap, [
+              'sisa',
+              'stok tersisa',
+              'stok_tersedia',
+              'sisa stok',
+              'stok',
+            ]) ??
+            _intFromCol(row, 6) ??
+            _intFromCol(row, 22) ??
+            0;
+        final stokMinimal =
+            _intAt(row, headerMap, ['stok minimal', 'stok_minimal']) ??
             AppConstants.defaultStokMinimal;
-        final deskripsi = _stringAt(row, headerMap, ['deskripsi', 'satuan']) ??
-            (valB != null && knownUnits.contains(valB.toUpperCase()) ? valB : null);
+        final deskripsi =
+            _stringAt(row, headerMap, ['deskripsi', 'satuan']) ??
+            (valB != null && knownUnits.contains(valB.toUpperCase())
+                ? valB
+                : null);
 
         final existing = await txn.query(
           'obat',
@@ -303,4 +353,3 @@ class SpreadsheetService {
     return row[index]?.value;
   }
 }
-
